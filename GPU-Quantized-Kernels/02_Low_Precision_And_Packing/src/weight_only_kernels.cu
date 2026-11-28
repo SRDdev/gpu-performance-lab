@@ -222,19 +222,23 @@ __global__ void gemv_w4a16_fused_vectorized_kernel(
     float thread_sum = 0.0f;
 
     size_t packed_row_bytes = K / 2;
-    // Interpret row as an array of uint4 (16-byte vectorized chunks)
+    // Interpret row as an array of uint4 (16-byte chunks: each uint4 holds 32 INT4 values)
     const uint4* row_packed_u4 = reinterpret_cast<const uint4*>(packed_weights + row * packed_row_bytes);
     size_t num_u4_per_row = packed_row_bytes / 16;
 
     size_t num_groups_per_row = (K + group_size - 1) / group_size;
     const float* row_scales = scales + row * num_groups_per_row;
 
-    // Stride across 16-byte chunks (each uint4 contains 32 INT4 values)
+    // Cache group shift if group_size is power of 2 (e.g. 128 -> shift 7)
+    int group_shift = 7;
+    if (group_size == 32) group_shift = 5;
+    else if (group_size == 64) group_shift = 6;
+    else if (group_size == 128) group_shift = 7;
+
+    // Each thread processes 32 weights (16 bytes = 1 uint4) per iteration
     for (size_t u4_idx = lane; u4_idx < num_u4_per_row; u4_idx += 32) {
-        // Single 128-bit load from global memory into 4 32-bit registers
         uint4 packed_vec = row_packed_u4[u4_idx];
         uint32_t words[4] = { packed_vec.x, packed_vec.y, packed_vec.z, packed_vec.w };
-
         size_t base_col = u4_idx * 32;
 
         #pragma unroll
@@ -242,21 +246,32 @@ __global__ void gemv_w4a16_fused_vectorized_kernel(
             uint32_t word = words[w];
             size_t word_base_col = base_col + w * 8;
 
-            #pragma unroll
-            for (int b = 0; b < 4; ++b) {
-                uint8_t byte_val = static_cast<uint8_t>(word >> (b * 8));
-                size_t col0 = word_base_col + b * 2;
-                size_t col1 = col0 + 1;
+            // Load 8 activations using two float4 loads
+            const float4* act_f4 = reinterpret_cast<const float4*>(activations + word_base_col);
+            float4 act0 = act_f4[0];
+            float4 act1 = act_f4[1];
 
-                int8_t w0 = fast_sign_extend_nibble(byte_val & 0x0F);
-                int8_t w1 = fast_sign_extend_nibble((byte_val >> 4) & 0x0F);
+            // Unpack 8 INT4 values from 32-bit word using fast shifts
+            int8_t w0 = fast_sign_extend_nibble(static_cast<uint8_t>(word & 0x0F));
+            int8_t w1 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 4) & 0x0F));
+            int8_t w2 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 8) & 0x0F));
+            int8_t w3 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 12) & 0x0F));
+            int8_t w4 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 16) & 0x0F));
+            int8_t w5 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 20) & 0x0F));
+            int8_t w6 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 24) & 0x0F));
+            int8_t w7 = fast_sign_extend_nibble(static_cast<uint8_t>((word >> 28) & 0x0F));
 
-                float s0 = row_scales[col0 / group_size];
-                float s1 = row_scales[col1 / group_size];
+            // Single scale lookup per 8 elements (since group_size >= 32)
+            float s = row_scales[word_base_col >> group_shift];
 
-                thread_sum += (static_cast<float>(w0) * s0) * activations[col0];
-                thread_sum += (static_cast<float>(w1) * s1) * activations[col1];
-            }
+            thread_sum += (static_cast<float>(w0) * act0.x +
+                           static_cast<float>(w1) * act0.y +
+                           static_cast<float>(w2) * act0.z +
+                           static_cast<float>(w3) * act0.w +
+                           static_cast<float>(w4) * act1.x +
+                           static_cast<float>(w5) * act1.y +
+                           static_cast<float>(w6) * act1.z +
+                           static_cast<float>(w7) * act1.w) * s;
         }
     }
 
