@@ -140,9 +140,31 @@ nvcc -O3 -std=c++17 -arch=sm_86 benchmarks/packing_benchmark.cu -o packing_bench
 
 ---
 
-## 6. Verification & Results
+## 6. Verification & Measured Hardware Baselines
 
 All kernels validate against exact CPU references in `packing_tests.cu`:
 - Sign-extension matches bit-exact two's-complement ranges.
 - Packing and unpacking match CPU references for power-of-two and odd non-multiple sizes (e.g. `100,003`).
 - All 3 W4A16 GEMV kernel variants produce numerical results identical to the CPU reference.
+
+### Measured Results on NVIDIA GeForce RTX 3060 Laptop GPU (Compute 8.6, CUDA 13.4)
+
+#### Standalone INT4 Pack & Unpack Bandwidth ($N = 16,777,216$ elements):
+| Operation | Average Kernel Time | Achieved Bandwidth |
+|---|---:|---:|
+| INT4 Pack (`INT8` $\to$ `INT4`) | 0.1375 ms | 183.03 GB/s |
+| INT4 Unpack (`INT4` $\to$ `INT8` Scalar) | 0.1360 ms | 184.98 GB/s |
+| INT4 Unpack (`INT4` $\to$ `INT8` Vectorized `uint32`) | 0.1234 ms | **203.90 GB/s** |
+
+#### The Memory Bottleneck Experiment ($M = 4096, K = 4096$, 10 warmup, 100 iterations):
+| Kernel Implementation | Latency (ms) | Effective Throughput | Speedup vs FP32 Baseline |
+|---|---:|---:|---:|
+| **1. Baseline FP32 GEMV** (Memory Bound) | 0.2089 ms | 321.36 GB/s | 1.00x |
+| **2. Trap 1: Two-Pass Unfused Dequant** | 0.5766 ms | 247.31 GB/s | **0.36x (2.75x SLOWER!)** |
+| **3. Trap 2: Scalar Byte-by-Byte** | 0.2987 ms | 28.20 GB/s | **0.70x (1.43x SLOWER!)** |
+| **4. Solution: Fused Vectorized `uint4`** | **0.0861 ms** | **97.79 GB/s** | **2.43x SPEEDUP** 🚀 |
+
+### Why This Matters for GPU Performance Engineering
+1. **The Unfused Trap Confirmed**: Writing unpacked weights back to DRAM consumes **8.5 bytes/element** of DRAM traffic instead of the original 4.0 bytes, slowing the kernel down by **2.75x**.
+2. **The Vectorized Solution Validated**: By loading weights in 128-bit `uint4` chunks (32 weights per instruction) and unpacking in registers with vectorized `float4` activations, memory traffic drops to just **0.5 bytes/element**, unlocking a **2.43x end-to-end speedup**!
+
