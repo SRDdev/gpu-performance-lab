@@ -1,5 +1,5 @@
 #include "../src/packing_reference.hpp"
-#include "../src/packing_kernels.cuh"
+#include "../kernels/packing_kernels.cuh"
 #include <iostream>
 #include <vector>
 #include <cassert>

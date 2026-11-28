@@ -96,17 +96,28 @@ The optimal kernel (`launch_gemv_w4a16_fused_vectorized`):
 
 ## 4. Source Code Architecture
 
+Each kernel lives in its own dedicated `.cuh` file following the repository's kernel-engineering style:
+
 ```text
 02_Low_Precision_And_Packing/
+├── kernels/
+│   ├── packing_common.cuh             # Shared device helpers (sign extension, clamps)
+│   ├── 01_pack_int4.cuh               # INT8 -> INT4 pack
+│   ├── 02_unpack_int4_scalar.cuh      # INT4 -> INT8 scalar unpack
+│   ├── 03_unpack_int4_vectorized.cuh  # INT4 -> INT8 vectorized uint32 unpack
+│   ├── 04_pack_unpack_int2.cuh        # INT2 pack and unpack
+│   ├── 05_int8_dot_product_dp4a.cuh   # INT8 __dp4a SIMD dot product
+│   ├── 06_gemv_fp32_baseline.cuh      # Baseline FP32 memory-bound GEMV
+│   ├── 07_gemv_w4a16_unfused.cuh      # Memory Trap 1: Two-pass unfused dequant
+│   ├── 08_gemv_w4a16_scalar.cuh       # Memory Trap 2: Scalar byte-by-byte
+│   ├── 09_gemv_w4a16_fused_vectorized.cuh # Solution: Fused vectorized uint4
+│   └── packing_kernels.cuh            # Aggregator header
 ├── src/
-│   ├── packing_reference.hpp      # CPU bit-exact pack, unpack, sign-ext, W4A16 reference
-│   ├── packing_kernels.cuh        # CUDA kernel signatures
-│   ├── packing_kernels.cu         # INT4/INT2 pack/unpack and SIMD __dp4a dot product
-│   └── weight_only_kernels.cu     # The 4 GEMV memory bottleneck & solution kernels
+│   └── packing_reference.hpp          # CPU bit-exact pack, unpack, sign-ext, W4A16 reference
 ├── tests/
-│   └── packing_tests.cu           # Full verification suite (boundary, odd-elements, match CPU)
+│   └── packing_tests.cu               # Full verification suite
 └── benchmarks/
-    └── packing_benchmark.cu       # Benchmark suite: timing, DRAM GB/s, and speedup tables
+    └── packing_benchmark.cu           # Benchmark suite (DRAM GB/s, latency, speedup)
 ```
 
 ---
@@ -115,22 +126,13 @@ The optimal kernel (`launch_gemv_w4a16_fused_vectorized`):
 
 ### Building the Test Suite
 ```bash
-nvcc -O3 -std=c++17 -arch=sm_86 \
-    src/packing_kernels.cu \
-    src/weight_only_kernels.cu \
-    tests/packing_tests.cu \
-    -o packing_tests.exe
-
+nvcc -O3 -std=c++17 -arch=sm_86 tests/packing_tests.cu -o packing_tests.exe
 ./packing_tests.exe
 ```
 
 ### Building & Running the Benchmark
 ```bash
-nvcc -O3 -std=c++17 -arch=sm_86 \
-    src/packing_kernels.cu \
-    src/weight_only_kernels.cu \
-    benchmarks/packing_benchmark.cu \
-    -o packing_benchmark.exe
+nvcc -O3 -std=c++17 -arch=sm_86 benchmarks/packing_benchmark.cu -o packing_benchmark.exe
 
 # Usage: ./packing_benchmark.exe [M] [K]
 ./packing_benchmark.exe 4096 4096
