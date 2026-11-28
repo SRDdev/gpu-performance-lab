@@ -9,10 +9,10 @@
 #include <string>
 #include <iostream>
 
+#include "../kernels/packing_common.cuh"
+
 namespace quant_lab {
 namespace packing {
-
-#include "../kernels/packing_common.cuh"
 
 // ============================================================================
 // CPU Reference: INT4 Packing & Unpacking
