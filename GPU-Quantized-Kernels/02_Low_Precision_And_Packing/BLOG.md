@@ -2,6 +2,8 @@
 
 *By Shreyas ([GPU Performance Lab](https://github.com/SRDdev/gpu-performance-lab))*
 
+![GPU Low-Precision Quantization Banner](assets/hero_banner.jpg)
+
 ---
 
 ## Introduction: The "Free 4× Speedup" Fallacy
