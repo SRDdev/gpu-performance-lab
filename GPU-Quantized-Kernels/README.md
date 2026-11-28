@@ -2,16 +2,11 @@
 
 This learning track focuses on what GPU kernels do with quantized neural-network data: represent it, pack it, load it, convert it, multiply it, accumulate it, and store it. It is not a general machine-learning quantization course. The track assumes prior CUDA fundamentals and GEMM optimization experience.
 
-## Roadmap
+## Series Roadmap
 
-1. [01 — Quantization Fundamentals](01_Quantization_Fundamentals/README.md) — **implemented**. Representations, affine/symmetric mappings, rounding, saturation, dequantization, validation, and basic timing.
-2. [02 — INT8 Kernels](02_INT8_Kernels/README.md) — **planned**. Integer multiplication, accumulation, scaling, conversion, and INT8 GEMM.
-3. [03 — INT4 and INT2 Packing](03_INT4_INT2_Packing/README.md) — **planned**. Bit packing, unpacking, signed codes, bit manipulation, and low-bit layouts.
-4. [04 — Quantized GEMM](04_Quantized_GEMM/README.md) — **planned**. INT8 GEMM, scaling, zero-point correction, and fused dequantization.
-5. [05 — Weight-Only Quantization](05_Weight_Only_Quantization/README.md) — **planned**. W8A16, W4A16, group-wise scales, and fused weight dequantization.
-6. [06 — Quantized Kernel Optimization](06_Quantized_Kernel_Optimization/README.md) — **planned**. Coalescing, vectorization, tiling, register/warp execution, and fusion.
-7. [07 — Tensor Cores and GPU Hardware](07_Tensor_Core_And_Hardware/README.md) — **planned**. CUDA cores, Tensor Cores, precision formats, PTX, SASS, and architecture-specific instructions.
-8. [08 — Quantized Inference Kernels](08_Quantized_Inference_Kernels/README.md) — **planned**. GPTQ, AWQ, GGUF, quantized linear layers, matrix-vector multiplication, and KV-cache quantization.
-9. [09 — Benchmarking and Profiling](09_Benchmarking_And_Profiling/README.md) — **planned**. Accuracy, bandwidth, occupancy, register pressure, and Nsight analysis.
+1. [01 — Quantization Fundamentals](01_Quantization_Fundamentals/README.md) — **implemented / published**. Representations, affine/symmetric mappings, rounding, saturation, dequantization, validation, and baseline timing.
+2. [02 — Low-Precision Formats and Memory Engineering](02_Low_Precision_And_Packing/README.md) — **planned**. INT8 arithmetic, sub-byte INT4/INT2 packing/unpacking, bit manipulation, and weight-only (W8A16/W4A16) layouts with fused dequantization.
+3. [03 — Quantized GEMM and Tensor Cores](03_Quantized_GEMM_And_Tensor_Cores/README.md) — **planned**. INT8 GEMM, zero-point correction arithmetic, accumulator width, Tensor Core hardware architecture, and PTX/WMMA sub-byte matrix instructions.
+4. [04 — Quantized Inference, Optimization, and Profiling](04_Quantized_Inference_And_Profiling/README.md) — **planned**. Quantized linear layers, GEMV decode paths, KV-cache quantization, memory coalescing/tiling optimizations, and deep Nsight Compute (NCU) / Nsight Systems (NSYS) profiling.
 
-The progression is intentional: first understand one value and one byte, then arithmetic and packing, then matrix tiles, hardware instructions, inference workloads, and finally systematic performance analysis. Sections 02–09 are documentation and structure only in this milestone; no source code is claimed there.
+The 4-part progression follows the complete lifecycle of quantized kernels: first understanding fundamental values and mappings, then memory packing and sub-byte representations, progressing to matrix multiplication and Tensor Cores, and finally deploying, optimizing, and profiling realistic LLM inference workloads.

@@ -1,0 +1,146 @@
+# 02 — Low-Precision Formats, Memory Engineering, and the Bottleneck Trap
+
+Status: **implemented** (source, tests, and benchmarks complete).
+
+## Purpose
+
+This section explores what happens when quantization leaves the idealized realm of 8-bit integers and enters **sub-byte packing (INT4 and INT2)** and **weight-only inference (W4A16)**.
+
+A common assumption among GPU practitioners is:
+> *"Compressing FP16 weights to INT4 cuts storage by 4×, so our memory-bound kernel will immediately run 4× faster."*
+
+In reality, naive sub-byte quantization often runs **slower** than the unquantized baseline. This guide breaks down the hardware mechanics of low-precision packing, uncovers the memory bottleneck trap, and implements the in-register fused solution.
+
+---
+
+## 1. Learning Objectives
+
+- Understand the representation of signed sub-byte integers (two's-complement INT4 and INT2) and why naive bit-masking corrupts negative numbers.
+- Implement branchless sign-extension using arithmetic bit-shifts.
+- Discover why global memory cannot address nibbles directly, necessitating multi-element word packing (`uint8_t`, `uint32_t`, and `uint4`).
+- Measure the **Memory Bottleneck Trap**: prove how two-pass unfused dequantization causes a DRAM traffic explosion that erases quantization speedups.
+- Build the production solution: **Fused Vectorized In-Register Dequantization** using 128-bit (`uint4`) memory loads and register-level bit unpacking.
+
+---
+
+## 2. Representation & The Sub-Byte Mechanics
+
+### 2.1 The Two's-Complement Trap: Why `val & 0x0F` Fails
+In two's-complement arithmetic:
+- Signed 4-bit integer (INT4) range: `[-8, 7]`
+- Signed 2-bit integer (INT2) range: `[-2, 1]`
+
+Consider the number `-1`. In 4-bit two's-complement binary, `-1` is `0b1111` (`0xF`).
+If you unpack this nibble using standard unsigned masking:
+```cpp
+uint8_t raw_nibble = packed_byte & 0x0F; // 0x0F = 15
+int8_t bad_val = static_cast<int8_t>(raw_nibble); // Evaluates to +15!
+```
+Instead of `-1`, the kernel computes with `+15`, producing catastrophic numerical error.
+
+### 2.2 The Branchless Solution: Sign Extension
+To properly interpret bit 3 as the sign bit, we cast to signed 8-bit, shift left by 4 to align the sign bit with bit 7, and perform an **arithmetic right shift** by 4:
+```cpp
+__device__ __forceinline__ int8_t device_sign_extend_int4(uint8_t nibble) {
+    int8_t val = static_cast<int8_t>(nibble << 4);
+    return static_cast<int8_t>(val >> 4); // Arithmetic shift propagates sign bit
+}
+```
+If `nibble` is `0b1111` (`-1`):
+1. `val << 4` yields `0b11110000` (`-16`).
+2. `val >> 4` arithmetically shifts, copying the `1` into the upper nibble: `0b11111111` (`-1` in `int8_t`).
+
+---
+
+## 3. The Memory Bottleneck Experiment
+
+In LLM autoregressive decoding (batch size = 1), matrix-vector multiplication (GEMV) is strictly **memory bandwidth bound** ($FLOPs / Byte < 1$). The GPU compute cores spend most of their time waiting for weights to arrive from DRAM.
+
+We implement 4 contrasting kernels in [`src/weight_only_kernels.cu`](src/weight_only_kernels.cu) to study this behavior:
+
+```mermaid
+flowchart TD
+    subgraph Traps ["Bottlenecks & Traps"]
+        A["1. Baseline FP32 GEMV<br/>(Reads 4.0 Bytes / Weight from DRAM)"]
+        B["2. Trap 1: Two-Pass Unfused Dequant<br/>Pass 1: Reads INT4 -> Writes FP32 to DRAM (4.5 B)<br/>Pass 2: Reads FP32 from DRAM (4.0 B)<br/><b>Total: 8.5 Bytes / Weight!</b>"]
+        C["3. Trap 2: Scalar Byte-by-Byte<br/>(Narrow memory transactions & ALU instruction stalls)"]
+    end
+
+    subgraph Solution ["The Production Solution"]
+        D["4. Fused Vectorized uint4 Streaming<br/>- 128-bit loads (32 weights per instruction)<br/>- Register-only unpack & fused MAC<br/><b>Total: 0.5 Bytes / Weight from DRAM!</b>"]
+    end
+
+    Traps -.->|"Architectural Fix"| Solution
+```
+
+### Why Unfused Dequantization Destroys Performance
+When a runtime executes:
+1. `dequantize_kernel<<<...>>>(int4_weights, temp_fp32_weights);`
+2. `gemv_kernel<<<...>>>(temp_fp32_weights, activations, output);`
+
+The GPU must:
+- Read 0.5 bytes of INT4 weights from DRAM.
+- Write 4.0 bytes of uncompressed FP32 weights back to DRAM.
+- Read 4.0 bytes of FP32 weights back into the GEMV kernel.
+
+**Net DRAM traffic: 8.5 bytes per element** — more than **double** the traffic of running in pure FP32! Quantization in this manner makes the kernel slower, not faster.
+
+### The Solution: 128-Bit In-Register Vectorization
+The optimal kernel (`launch_gemv_w4a16_fused_vectorized`):
+1. Uses `uint4` (128-bit) vector loads: each thread fetches 16 bytes = 32 packed INT4 weights in a single load instruction.
+2. The entire 32-thread warp fetches $32 \times 16 = 512$ contiguous bytes per transaction, achieving 100% memory bus saturation.
+3. Nibbles are unpacked in registers via fast bit-shifts.
+4. Scale multiplication and accumulation occur immediately in registers with zero intermediate DRAM traffic.
+
+---
+
+## 4. Source Code Architecture
+
+```text
+02_Low_Precision_And_Packing/
+├── src/
+│   ├── packing_reference.hpp      # CPU bit-exact pack, unpack, sign-ext, W4A16 reference
+│   ├── packing_kernels.cuh        # CUDA kernel signatures
+│   ├── packing_kernels.cu         # INT4/INT2 pack/unpack and SIMD __dp4a dot product
+│   └── weight_only_kernels.cu     # The 4 GEMV memory bottleneck & solution kernels
+├── tests/
+│   └── packing_tests.cu           # Full verification suite (boundary, odd-elements, match CPU)
+└── benchmarks/
+    └── packing_benchmark.cu       # Benchmark suite: timing, DRAM GB/s, and speedup tables
+```
+
+---
+
+## 5. How to Build & Run
+
+### Building the Test Suite
+```bash
+nvcc -O3 -std=c++17 -arch=sm_86 \
+    src/packing_kernels.cu \
+    src/weight_only_kernels.cu \
+    tests/packing_tests.cu \
+    -o packing_tests.exe
+
+./packing_tests.exe
+```
+
+### Building & Running the Benchmark
+```bash
+nvcc -O3 -std=c++17 -arch=sm_86 \
+    src/packing_kernels.cu \
+    src/weight_only_kernels.cu \
+    benchmarks/packing_benchmark.cu \
+    -o packing_benchmark.exe
+
+# Usage: ./packing_benchmark.exe [M] [K]
+./packing_benchmark.exe 4096 4096
+```
+
+---
+
+## 6. Verification & Results
+
+All kernels validate against exact CPU references in `packing_tests.cu`:
+- Sign-extension matches bit-exact two's-complement ranges.
+- Packing and unpacking match CPU references for power-of-two and odd non-multiple sizes (e.g. `100,003`).
+- All 3 W4A16 GEMV kernel variants produce numerical results identical to the CPU reference.
