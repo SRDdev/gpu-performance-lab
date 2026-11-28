@@ -12,47 +12,7 @@
 namespace quant_lab {
 namespace packing {
 
-// ============================================================================
-// Bit-level sign extension and manipulation helpers
-// ============================================================================
-
-/**
- * @brief Sign-extend a signed 4-bit integer stored in the lowest 4 bits.
- * 
- * In two's complement, 4-bit signed range is [-8, 7]:
- * Bit 3 is the sign bit. If bit 3 is 1 (e.g., 0b1111 = -1), arithmetic shift
- * propagates the 1s into the upper 4 bits -> 0xFF (-1 in int8_t).
- */
-inline int8_t sign_extend_int4(uint8_t nibble) {
-    // Cast to signed 8-bit, shift left by 4, then arithmetic shift right by 4
-    int8_t val = static_cast<int8_t>(nibble << 4);
-    return static_cast<int8_t>(val >> 4);
-}
-
-/**
- * @brief Sign-extend a signed 2-bit integer stored in the lowest 2 bits.
- * Range: [-2, 1].
- */
-inline int8_t sign_extend_int2(uint8_t bits) {
-    int8_t val = static_cast<int8_t>(bits << 6);
-    return static_cast<int8_t>(val >> 6);
-}
-
-/**
- * @brief Truncate/clamp signed 8-bit to signed 4-bit [-8, 7] and mask to 4 bits.
- */
-inline uint8_t clamp_and_mask_int4(int8_t val) {
-    val = std::max<int8_t>(-8, std::min<int8_t>(7, val));
-    return static_cast<uint8_t>(val) & 0x0F;
-}
-
-/**
- * @brief Truncate/clamp signed 8-bit to signed 2-bit [-2, 1] and mask to 2 bits.
- */
-inline uint8_t clamp_and_mask_int2(int8_t val) {
-    val = std::max<int8_t>(-2, std::min<int8_t>(1, val));
-    return static_cast<uint8_t>(val) & 0x03;
-}
+#include "../kernels/packing_common.cuh"
 
 // ============================================================================
 // CPU Reference: INT4 Packing & Unpacking
