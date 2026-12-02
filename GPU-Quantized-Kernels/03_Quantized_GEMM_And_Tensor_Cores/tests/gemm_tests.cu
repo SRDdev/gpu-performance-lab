@@ -73,6 +73,9 @@ void test_int8_gemm_all_kernels(size_t M, size_t N, size_t K, int32_t zp_a, int3
     launch_ptx_mma_int8_gemm(d_A, d_B, d_C, d_row_sum_a, d_col_sum_b, M, N, K, scale_a, zp_a, scale_b, zp_b);
     verify("04_ptx_mma_int8_gemm");
 
+    launch_ptx_mma_block_tiled_int8_gemm(d_A, d_B, d_C, d_row_sum_a, d_col_sum_b, M, N, K, scale_a, zp_a, scale_b, zp_b);
+    verify("05_ptx_mma_block_tiled_int8_gemm");
+
     cudaFree(d_A);
     cudaFree(d_B);
     cudaFree(d_row_sum_a);

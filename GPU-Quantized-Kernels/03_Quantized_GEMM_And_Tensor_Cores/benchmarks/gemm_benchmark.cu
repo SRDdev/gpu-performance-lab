@@ -83,8 +83,13 @@ void run_gemm_benchmark(size_t M, size_t N, size_t K, int iterations = 50) {
 
     GemmBenchResult r4 = time_kernel([&]() {
         launch_ptx_mma_int8_gemm(d_A, d_B, d_C, d_row_sum_a, d_col_sum_b, M, N, K, scale_a, zp_a, scale_b, zp_b);
-    }, "4. Tensor Core (PTX m16n8k32)");
+    }, "4. Tensor Core (PTX 1-warp)");
     r4.speedup = r1.time_ms / r4.time_ms;
+
+    GemmBenchResult r5 = time_kernel([&]() {
+        launch_ptx_mma_block_tiled_int8_gemm(d_A, d_B, d_C, d_row_sum_a, d_col_sum_b, M, N, K, scale_a, zp_a, scale_b, zp_b);
+    }, "5. Tensor Core (PTX Block+Warp)");
+    r5.speedup = r1.time_ms / r5.time_ms;
 
     std::cout << std::left << std::setw(34) << "Kernel Implementation"
               << std::setw(15) << "Latency (ms)"
@@ -92,7 +97,7 @@ void run_gemm_benchmark(size_t M, size_t N, size_t K, int iterations = 50) {
               << std::setw(12) << "Speedup" << "\n";
     std::cout << "--------------------------------------------------------------------------------\n";
 
-    for (const auto& r : { r1, r2, r3, r4 }) {
+    for (const auto& r : { r1, r2, r3, r4, r5 }) {
         std::cout << std::left << std::setw(34) << r.name
                   << std::setw(15) << std::fixed << std::setprecision(4) << r.time_ms
                   << std::setw(7) << std::fixed << std::setprecision(2) << r.tops << std::setw(9) << " TOPS"
