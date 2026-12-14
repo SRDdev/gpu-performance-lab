@@ -34,3 +34,11 @@ This final section integrates quantized kernels into end-to-end language model i
 - Standalone inference-oriented kernels (GEMV decode, fused linear layer, quantized KV-cache load/store).
 - Progressive kernel optimization variants with before-and-after performance metrics.
 - Reusable benchmark scripts and reproducible NCU/NSYS profiling recipes.
+
+## Nsight Systems Timeline
+
+![Nsight Systems Unfused Timeline](assets/nsys_unfused.png)
+*Unfused: 3 separate kernels (`unfused_w4_dequant` + `gemv_fp32` + `silu_fp32`) — only 2 iterations fit in ~1 ms.*
+
+![Nsight Systems Fused Timeline](assets/nsys_fused.png)
+*Fused: 1 kernel (`fused_w4_gemv_silu`) — 10 full iterations fit in the same ~1 ms window.*
