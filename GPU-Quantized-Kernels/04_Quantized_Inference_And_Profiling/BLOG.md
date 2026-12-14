@@ -40,6 +40,12 @@ Profiling `110` iterations (10 warmup + 100 timed) with `nsys profile --stats=tr
 
 `nsys` makes the win obvious: 330 kernel launches drop to 110, CPU launch overhead drops from `3.22 ms` to `1.74 ms`, and the `282.4 µs` DRAM round-trip disappears completely.
 
+![Nsight Systems Unfused Timeline](assets/nsys_unfused.png)
+*Unfused: 3 separate kernels (`unfused_w4_dequant` + `gemv_fp32` + `silu_fp32`) — only 2 iterations fit in ~1 ms.*
+
+![Nsight Systems Fused Timeline](assets/nsys_fused.png)
+*Fused: 1 kernel (`fused_w4_gemv_silu`) — 10 full iterations fit in the same ~1 ms window.*
+
 ---
 
 ## 2. Workload 2: Quantized KV-Cache Decode Attention
