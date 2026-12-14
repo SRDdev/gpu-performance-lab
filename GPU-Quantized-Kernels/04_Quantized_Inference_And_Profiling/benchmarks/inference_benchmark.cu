@@ -159,6 +159,23 @@ void run_kv_cache_bench(int num_heads, int seq_len, int head_dim, const std::str
         results.push_back(r);
     }
 
+    float *d_pO = nullptr, *d_pm = nullptr, *d_pl = nullptr;
+    int num_splits = 16;
+    cudaMalloc(&d_pO, (size_t)num_heads * num_splits * head_dim * sizeof(float));
+    cudaMalloc(&d_pm, (size_t)num_heads * num_splits * sizeof(float));
+    cudaMalloc(&d_pl, (size_t)num_heads * num_splits * sizeof(float));
+
+    if (mode == "all" || mode == "kv_int8_splitk") {
+        auto r = time_op([&]() {
+            launch_kv_decode_attn_int8_splitk(
+                d_Q, d_K_i8, d_Ks, d_V_i8, d_Vs, d_pO, d_pm, d_pl, d_O,
+                num_heads, seq_len, head_dim, num_splits
+            );
+        }, "3. INT8 KV-Cache (Split-K=16)", int8_bytes);
+        if (base_ms > 0.0f) r.speedup = base_ms / r.time_ms;
+        results.push_back(r);
+    }
+
     for (const auto& r : results) {
         std::cout << std::left << std::setw(38) << r.name
                   << std::setw(12) << std::fixed << std::setprecision(4) << r.time_ms << " ms  |  "
@@ -170,6 +187,7 @@ void run_kv_cache_bench(int num_heads, int seq_len, int head_dim, const std::str
     cudaFree(d_Q); cudaFree(d_K); cudaFree(d_V);
     cudaFree(d_K_i8); cudaFree(d_V_i8);
     cudaFree(d_Ks); cudaFree(d_Vs);
+    cudaFree(d_pO); cudaFree(d_pm); cudaFree(d_pl);
     cudaFree(d_O);
 }
 
@@ -180,7 +198,7 @@ int main(int argc, char** argv) {
     if (mode == "all" || mode == "unfused" || mode == "fused") {
         run_linear_silu_bench(4096, 4096, 128, mode);
     }
-    if (mode == "all" || mode == "kv_fp32" || mode == "kv_int8") {
+    if (mode == "all" || mode == "kv_fp32" || mode == "kv_int8" || mode == "kv_int8_splitk") {
         run_kv_cache_bench(32, 2048, 128, mode);
     }
     return 0;
