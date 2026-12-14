@@ -83,6 +83,10 @@ ncu --metrics gpu__dram_throughput.avg.pct_of_peak_sustained_elapsed,sm__through
 
 The kernel wasn't memory-bound—it was **starved of parallelism**. With only 32 blocks, each SM had ~1 block (4 warps) doing a 2,048-step serial loop.
 
+You can also inspect the **Source** tab in Nsight Compute to view the generated **SASS / PTX** instructions alongside live registers and per-instruction stall sampling—useful when you want to see which exact instruction is stalling or consuming registers:
+
+![Nsight Compute Source SASS View](assets/ncu_source_sass.png)
+
 ---
 
 ## 3. Fixing Occupancy: Split-K (FlashDecoding)
