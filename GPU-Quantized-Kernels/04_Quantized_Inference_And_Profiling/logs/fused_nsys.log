@@ -1,0 +1,56 @@
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>nsys profile -o fused_timeline --stats=true .\inference_benchmark.exe fused
+WARNING: CPU context switches trace requires administrative privileges, disabling.
+WARNING: CPU sampling requires administrative privileges, disabling.
+Collecting data...
+Generating 'C:\Users\ASUS\AppData\Local\Temp\nsys-ASUS\nsys-report-0c5d.qdstrm'
+[1/8] [========================100%] fused_timeline.nsys-rep
+[2/8] [========================100%] fused_timeline.sqlite
+[3/8] Executing 'nvtx_sum' stats report
+SKIPPED: C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\fused_timeline.sqlite does not contain NV Tools Extension (NVTX) data.
+[4/8] Executing 'osrt_sum' stats report
+SKIPPED: C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\fused_timeline.sqlite does not contain OS Runtime trace data.
+[5/8] Executing 'cuda_api_sum' stats report
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)           Name         
+ --------  ---------------  ---------  ----------  ---------  --------  --------  -----------  ----------------------
+     80.8         73552993          5  14710598.6    88548.0      3006  73333105   32771020.8  cudaMalloc            
+     10.6          9661362          1   9661362.0  9661362.0   9661362   9661362          0.0  cudaEventSynchronize  
+      4.7          4265853          3   1421951.0   276606.0    106101   3883146    2133161.6  cudaMemcpy            
+      1.8          1605317        110     14593.8    12133.0      5500    282827      26038.4  cudaLaunchKernel      
+      1.1          1017964          1   1017964.0  1017964.0   1017964   1017964          0.0  cudaDeviceSynchronize 
+      0.7           603348          5    120669.6   113275.0      2375    355716     143479.2  cudaFree              
+      0.2           212404          1    212404.0   212404.0    212404    212404          0.0  cuLibraryLoadData     
+      0.1            69903          1     69903.0    69903.0     69903     69903          0.0  cuLibraryUnload       
+      0.0            26791          2     13395.5    13395.5      8646     18145       6716.8  cudaEventRecord       
+      0.0            20064        110       182.4      130.0       120      1343        207.5  cuKernelGetName       
+      0.0            13305          1     13305.0    13305.0     13305     13305          0.0  cuModuleGetLoadingMode
+      0.0             9447          2      4723.5     4723.5       781      8666       5575.5  cudaEventCreate       
+      0.0             4719          1      4719.0     4719.0      4719      4719          0.0  cuCtxSynchronize      
+      0.0             2625          2      1312.5     1312.5       501      2124       1147.6  cudaEventDestroy      
+      0.0              731          1       731.0      731.0       731       731          0.0  cuDeviceGetLuid       
+      0.0              511          1       511.0      511.0       511       511          0.0  cuLibraryGetKernel    
+
+[6/8] Executing 'cuda_gpu_kern_sum' stats report
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  --------  --------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+    100.0         11789920        110  107181.1  107141.0    106469    108390        397.3  quant_lab::inference::fused_w4_gemv_silu_kernel(const unsigned char *, const float *, const float *â?▌
+
+[7/8] Executing 'cuda_gpu_mem_time_sum' stats report
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)           Operation          
+ --------  ---------------  -----  --------  --------  --------  --------  -----------  ----------------------------
+    100.0          1360002      3  453334.0   80740.0      2848   1276414     713871.4  [CUDA memcpy Host-to-Device]
+
+[8/8] Executing 'cuda_gpu_mem_size_sum' stats report
+
+ Total (MB)  Count  Avg (MB)  Med (MB)  Min (MB)  Max (MB)  StdDev (MB)           Operation          
+ ----------  -----  --------  --------  --------  --------  -----------  ----------------------------
+      8.929      3     2.976     0.524     0.016     8.389        4.694  [CUDA memcpy Host-to-Device]
+
+Generated:
+        C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\fused_timeline.nsys-rep
+        C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\fused_timeline.sqlite
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>

@@ -1,0 +1,65 @@
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>dir /s /b "C:\Program Files\NVIDIA Corporation\*nsys.exe"
+C:\Program Files\NVIDIA Corporation\Nsight Compute 2026.3.1\host\target-windows-x64\nsys.exe
+C:\Program Files\NVIDIA Corporation\Nsight Systems 2026.3.2\target-windows-armv8\nsys.exe
+C:\Program Files\NVIDIA Corporation\Nsight Systems 2026.3.2\target-windows-x64\nsys.exe
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>set PATH=C:\Program Files\NVIDIA Corporation\Nsight Systems 2026.3.2\target-windows-x64;%PATH%
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>nsys profile -o unfused_timeline --stats=true .\inference_benchmark.exe unfused
+WARNING: CPU context switches trace requires administrative privileges, disabling.
+WARNING: CPU sampling requires administrative privileges, disabling.
+Collecting data...
+Generating 'C:\Users\ASUS\AppData\Local\Temp\nsys-ASUS\nsys-report-e2b8.qdstrm'
+[1/8] [========================100%] unfused_timeline.nsys-rep
+[2/8] [========================100%] unfused_timeline.sqlite
+[3/8] Executing 'nvtx_sum' stats report
+SKIPPED: C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\unfused_timeline.sqlite does not contain NV Tools Extension (NVTX) data.
+[4/8] Executing 'osrt_sum' stats report
+SKIPPED: C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\unfused_timeline.sqlite does not contain OS Runtime trace data.
+[5/8] Executing 'cuda_api_sum' stats report
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)    Med (ns)   Min (ns)  Max (ns)   StdDev (ns)           Name         
+ --------  ---------------  ---------  ----------  ----------  --------  ---------  -----------  ----------------------
+     62.3        101001196          5  20200239.2    110029.0      3096  100752783   45030279.6  cudaMalloc            
+     29.1         47194598          1  47194598.0  47194598.0  47194598   47194598          0.0  cudaEventSynchronize  
+      2.8          4619284          1   4619284.0   4619284.0   4619284    4619284          0.0  cudaDeviceSynchronize 
+      2.6          4244764          3   1414921.3    267208.0    101423    3876133    2133083.1  cudaMemcpy            
+      2.3          3791468        330     11489.3      8817.0      5350     730307      39808.6  cudaLaunchKernel      
+      0.6           891772          5    178354.4    201673.0      3837     454493     184183.0  cudaFree              
+      0.1           172107          1    172107.0    172107.0    172107     172107          0.0  cuLibraryLoadData     
+      0.0            56266          1     56266.0     56266.0     56266      56266          0.0  cuLibraryUnload       
+      0.0            52126        330       158.0       131.0       120       2805        201.9  cuKernelGetName       
+      0.0            35138          2     17569.0     17569.0     11903      23235       8012.9  cudaEventRecord       
+      0.0            13446          1     13446.0     13446.0     13446      13446          0.0  cuModuleGetLoadingMode
+      0.0             8467          2      4233.5      4233.5       852       7615       4782.2  cudaEventCreate       
+      0.0             4518          2      2259.0      2259.0       581       3937       2373.1  cudaEventDestroy      
+      0.0             4498          1      4498.0      4498.0      4498       4498          0.0  cuCtxSynchronize      
+      0.0             1854          3       618.0       521.0       481        852        203.6  cuLibraryGetKernel    
+      0.0              812          1       812.0       812.0       812        812          0.0  cuDeviceGetLuid       
+
+[6/8] Executing 'cuda_gpu_kern_sum' stats report
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  --------  --------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+     57.4         31143173        110  283119.8  283006.0    281390    285230        691.4  quant_lab::inference::unfused_w4_dequant_kernel(const unsigned char *, const float *, float *, int,â?▌
+     42.2         22910476        110  208277.1  208266.0    207978    208747        140.1  quant_lab::inference::gemv_fp32_kernel(const float *, const float *, float *, int, int)             
+      0.4           225261        110    2047.8    2048.0      1984      2176         43.0  quant_lab::inference::silu_fp32_kernel(float *, int)                                                
+
+[7/8] Executing 'cuda_gpu_mem_time_sum' stats report
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)           Operation          
+ --------  ---------------  -----  --------  --------  --------  --------  -----------  ----------------------------
+    100.0          1361411      3  453803.7   81028.0      2272   1278111     714956.3  [CUDA memcpy Host-to-Device]
+
+[8/8] Executing 'cuda_gpu_mem_size_sum' stats report
+
+ Total (MB)  Count  Avg (MB)  Med (MB)  Min (MB)  Max (MB)  StdDev (MB)           Operation          
+ ----------  -----  --------  --------  --------  --------  -----------  ----------------------------
+      8.929      3     2.976     0.524     0.016     8.389        4.694  [CUDA memcpy Host-to-Device]
+
+Generated:
+        C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\unfused_timeline.nsys-rep
+        C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling\unfused_timeline.sqlite
+
+C:\Users\ASUS\Desktop\Shreyas\Projects\gpu-performance-lab\GPU-Quantized-Kernels\04_Quantized_Inference_And_Profiling>
